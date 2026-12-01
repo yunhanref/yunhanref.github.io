@@ -229,17 +229,32 @@
         }
 
         .card {
-            background-color: var(--card-bg);
+    		background-color: var(--card-bg);
+    		border: 1px solid var(--card-border);
+    		padding: 1.5rem;
+    		display: flex;
+    		flex-direction: column;
+    		position: relative;
+    		z-index: 1;
+    		transition: transform 0.35s cubic-bezier(0.25, 1, 0.5, 1),
+                	border-color 0.2s ease,
+                	box-shadow 0.2s ease,
+        		background-color 0.3s ease;
+    		transition-delay: 0s;
+	    }
+        .card > a:has(.card-image) {
+            display: block;
+            overflow: hidden;
+            margin-bottom: 1.2rem;
             border: 1px solid var(--card-border);
-            padding: 1.5rem;
-            display: flex;
-            flex-direction: column;
-            transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.3s ease;
+            background-color: var(--bg-color);
         }
-
         .card:hover {
+            transform: scale(1.06);
             border-color: var(--accent-orange);
-            box-shadow: 0 4px 12px rgba(255, 171, 0, 0.08);
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+            z-index: 10;
+            transition-delay: 1s;
         }
 
         .card-header {
@@ -289,13 +304,19 @@
             height: 220px;
             object-fit: contain;
             object-position: center;
-            border: 1px solid var(--card-border);
-            margin-bottom: 1.2rem;
-            background-color: var(--bg-color);
+            margin-bottom: 0; /* margin kapsayıcı <a>'ya taşındı */
+            border: none;
+            background-color: transparent;
             filter: grayscale(0%);
-            transition: filter 0.3s ease, border-color 0.3s ease;
+            transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1),
+                        filter 0.3s ease,
+                        border-color 0.3s ease;
+            transition-delay: 0s;
         }
-
+        .card:hover .card-image {
+            transform: scale(1.08);
+            transition-delay: 1s;
+        }
         .card-image:hover {
             filter: grayscale(0%);
         }
@@ -314,7 +335,71 @@
             margin: 0;
             color: var(--text-secondary);
         }
+        /* Odaklanmış kart arka plan perdesi */
+        .card-focus-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.72);
+            backdrop-filter: blur(4px);
+            z-index: 90;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+        }
 
+        .card-focus-backdrop.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* Kartın ekran ortasında büyük göründüğü durum */
+        .card.is-expanded {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: min(860px, 90vw);
+            max-height: 88vh;
+            overflow-y: auto;
+            transform: translate(-50%, -50%) scale(1);
+            z-index: 100;
+            border-color: var(--accent-orange);
+            box-shadow: 0 25px 70px rgba(0, 0, 0, 0.85);
+            animation: cardPopCenter 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        .card.is-expanded > a:has(.card-image) {
+            display: block;
+            overflow: hidden;
+            margin-bottom: 1.5rem;
+            border: 1px solid var(--card-border);
+            background-color: var(--bg-color);
+        }
+
+        .card.is-expanded .card-image {
+            height: min(440px, 48vh);
+            margin-bottom: 0;
+        }
+
+        .card.is-expanded .card-desc h3 {
+            font-size: 1.35rem;
+            margin-bottom: 0.8rem;
+        }
+
+        .card.is-expanded .card-desc p {
+            font-size: 0.98rem;
+            line-height: 1.7;
+        }
+
+        @keyframes cardPopCenter {
+            from {
+                opacity: 0.7;
+                transform: translate(-50%, -50%) scale(0.92);
+            }
+            to {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1);
+            }
+        }
         /* Mobil Uyum */
         @media (max-width: 768px) {
             nav {
@@ -352,7 +437,7 @@
 <body>
 
     <canvas id="networkCanvas"></canvas>
-    
+    <div class="card-focus-backdrop" id="cardFocusBackdrop"></div>
     <nav>
         <a href="/" class="nav-logo">
             <img src="/images/topbar.png" alt="Home" class="logo-img">
@@ -580,6 +665,66 @@
         }
 
         loop();
+        (function () {
+            const backdrop = document.getElementById('cardFocusBackdrop');
+            const cardImages = document.querySelectorAll('.projects-grid .card .card-image');
+
+            let activeCard = null;
+            let placeholder = null;
+
+            function expandCard(card) {
+                if (activeCard === card) {
+                    collapseCard();
+                    return;
+                }
+
+                collapseCard();
+
+                const rect = card.getBoundingClientRect();
+                placeholder = document.createElement('div');
+                placeholder.style.width = `${rect.width}px`;
+                placeholder.style.height = `${rect.height}px`;
+                placeholder.style.visibility = 'hidden';
+                placeholder.style.pointerEvents = 'none';
+
+                card.parentNode.insertBefore(placeholder, card);
+                activeCard = card;
+                card.classList.add('is-expanded');
+                backdrop.classList.add('active');
+            }
+
+            function collapseCard() {
+                if (!activeCard) return;
+
+                activeCard.classList.remove('is-expanded');
+                backdrop.classList.remove('active');
+
+                if (placeholder && placeholder.parentNode) {
+                    placeholder.parentNode.replaceChild(activeCard, placeholder);
+                }
+
+                placeholder = null;
+                activeCard = null;
+            }
+
+            cardImages.forEach((img) => {
+                const parentCard = img.closest('.card');
+                if (!parentCard) return;
+
+                img.style.cursor = 'zoom-in';
+
+                img.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    expandCard(parentCard);
+                });
+            });
+
+            backdrop.addEventListener('click', collapseCard);
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') collapseCard();
+            });
+        })();
     </script>
 </body>
 </html>
